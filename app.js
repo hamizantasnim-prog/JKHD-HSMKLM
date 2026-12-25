@@ -20,7 +20,7 @@ const M={
  menus:{t:"Menu",i:"🍽️",r:ALL,w:HE,f:[["nama","Nama menu"],["jenis","Jenis","select",["Breakfast","Main Course","Western","Local Cuisine","Dessert","Beverage","Buffet","Other"]]]},
  employees:{t:"Pekerja",i:"👥",r:PRIV,w:HR,f:[["nama","Nama penuh"],["no","No. pekerja"],["jabatan","Jabatan","select",DEPT],["jawatan","Jawatan (cth: Chef, Steward, Waiter)"],["mula","Mula bekerja","date"],["latihan","Latihan halal","select",["Belum","Sudah"]],["status","Status","select",["Aktif","Tidak aktif"]]]},
  typhoid:{t:"Typhoid & Sijil Makanan",i:"💉",r:PRIV,w:HR,f:[["nama","Nama (Chef / Steward / Waiter)","staff"],["jenis","Jenis","select",["Suntikan Typhoid","Sijil Pengendalian Makanan"]],["suntik","Tarikh suntikan / kursus","date"],["luput","Tarikh tamat (jika ada)","date"],["klinik","Klinik / penganjur"],["fail","Bukti (PDF/JPG/PNG)","file","bukti"]],exp:1},
- tasks:{t:"Tugasan Mingguan",i:"✅",r:ALL,w:HE,f:[["tajuk","Tugasan"],["bahagian","Bahagian","select",["dapur","restoran"]],["hari","Siapkan sebelum / pada hari","select",DAYS],["terang","Penerangan","area"]]},
+ tasks:{t:"Tugasan Mingguan",i:"✅",r:ALL,w:HE,f:[["tajuk","Tugasan"],["bahagian","Bahagian","select",["dapur","restoran"]],["hari","Siapkan sebelum / pada hari","select",DAYS],["terang","Penerangan","area"],["fail","Gambar semakan (isu yang dijumpai)","file","gambar"]]},
  announcements:{t:"Pengumuman",i:"📢",r:ALL,w:HE,f:[["tajuk","Tajuk"],["isi","Kandungan","area"],["tarikh","Tarikh","date"]]},
  users:{t:"Tetapan",i:"⚙️",r:HE,w:HE,f:[["nama","Nama penuh"],["login","Nama untuk login"],["pw","Kata laluan (min 6)","password"],["role","Jawatan","select",ALL],["izin","Boleh tambah / edit / padam","check",["ingredients","menus","employees","typhoid","announcements"]],["tel","Telefon"],["aktif","Status","select",["Aktif","Tidak aktif"]]]}
 };
@@ -38,11 +38,24 @@ const week=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);retur
 const late=x=>x.siap!=week()&&(new Date().getDay()+6)%7>=DAYS.indexOf(x.hari);
 function taskCard(x,w){
  const done=x.siap==week(), seen=x.akui==week(), s=status("tasks",x);
- return `<article class="card" data-id="${x.id}"><em class="${s[0]}">${s[1]}</em>${seen?' <em class="green">Diakui Hotel Manager</em>':""}<h4>${esc(x.tajuk)}</h4><p>${esc(ROLES[x.bahagian])}, hari ${esc(x.hari)}</p><p>${esc(x.terang)}</p>${done?`<p><small>Ditanda oleh ${esc(x.siapOleh)}</small></p>`:""}<div class="bar">${me.role==x.bahagian||me.role=="he"?`<button class="btn" data-a="tick">${done?"Batal siap":"✔ Tanda siap"}</button>`:""}${me.role=="pengerusi"&&!seen?'<button class="btn" data-a="ack">Acknowledge</button>':""}${w?'<button class="btn ghost" data-a="edit">Edit</button><button class="btn ghost" data-a="del">Padam</button>':""}</div></article>`;
+ return `<article class="card" data-id="${x.id}"><em class="${s[0]}">${s[1]}</em>${seen?' <em class="green">Diakui Hotel Manager</em>':""}<h4>${esc(x.tajuk)}</h4><p>${esc(ROLES[x.bahagian])}, hari ${esc(x.hari)}</p><p>${esc(x.terang)}</p>${x.fail?'<div class="bar"><button class="btn ghost" data-a="img1">Lihat gambar semakan</button></div>':""}${done&&x.siapFoto?'<div class="bar"><button class="btn ghost" data-a="img2">Lihat gambar siap</button></div>':""}${done?`<p><small>Ditanda oleh ${esc(x.siapOleh)}</small></p>`:""}<div class="bar">${me.role==x.bahagian||me.role=="he"?`<button class="btn" data-a="tick">${done?"Batal siap":"📷 Upload gambar & Done"}</button>`:""}${me.role=="pengerusi"&&!seen?'<button class="btn" data-a="ack">Acknowledge</button>':""}${w?'<button class="btn ghost" data-a="edit">Edit</button><button class="btn ghost" data-a="del">Padam</button>':""}</div></article>`;
 }
 async function taskAct(a,x){
- const o=a=="tick"?{siap:x.siap==week()?"":week(),siapOleh:me.nama}:{akui:week()};
- await F.updateDoc(ref("tasks",x.id),{...o,updatedAt:F.serverTimestamp(),updatedBy:me.id});toast("Disimpan");show(cur);
+ if(a=="img1"||a=="img2"){
+  const p=(await F.getDoc(ref("gambar",a=="img1"?x.fail:x.siapFoto))).data(), d=$("#dlg");
+  d.innerHTML=`<img src="${esc(p.data)}" alt="Gambar tugasan" style="max-width:100%"><div class="bar"><button class="btn" id="no">Tutup</button></div>`;
+  d.showModal();$("#no").onclick=()=>d.close();return;
+ }
+ const write=async o=>{await F.updateDoc(ref("tasks",x.id),{...o,updatedAt:F.serverTimestamp(),updatedBy:me.id});toast("Disimpan");show(cur)};
+ if(a=="ack")return write({akui:week()});
+ if(x.siap==week())return write({siap:""});
+ const input=Object.assign(document.createElement("input"),{type:"file",accept:"image/jpeg,image/png",hidden:true});
+ input.onchange=async()=>{
+  try{toast("Memuat naik gambar...");const r=F.doc(col("gambar"));await F.setDoc(r,await pack(input.files[0]));await write({siap:week(),siapOleh:me.nama,siapFoto:r.id})}
+  catch(err){toast("Gagal: "+err.message)}
+  input.remove();
+ };
+ document.body.append(input);input.click();
 }
 function sendGroup(tasks){
  const msg="*Jawatankuasa Halal Dalaman*\nTugasan belum selesai:\n"+tasks.map((x,i)=>`${i+1}. ${x.tajuk} (${ROLES[x.bahagian]}, ${x.hari})`).join("\n");
@@ -70,7 +83,8 @@ async function load(k){
 }
 function nav(){
  $("#nav").innerHTML=[["home","🏠","Utama"],...Object.entries(M).filter(([k])=>see(k)).map(([k,m])=>[k,m.i,m.t])]
-  .map(([k,i,t])=>`<button class="btn nav ${k==cur?"act":""}" data-k="${k}"><span>${i}</span>${t}</button>`).join("");
+  .map(([k,i,t])=>`<button class="btn nav ${["home","ingredients","tasks","announcements"].includes(k)?"":"more"} ${k==cur?"act":""}" data-k="${k}"><span>${i}</span>${t}</button>`).join("")+'<button class="btn nav lagi" id="lagi"><span>☰</span>Lagi</button>';
+ $("#nav").classList.remove("open");$("#lagi").onclick=()=>$("#nav").classList.toggle("open");
 }
 async function show(k){
  cur=k;nav();const v=$("#view");v.innerHTML='<div class="load"></div>';
@@ -113,12 +127,12 @@ async function list(v,k){
   const a=e.target.dataset.a;if(!a)return;
   const x=data.find(d=>d.id==e.target.closest("article").dataset.id), fc=m.f.find(f=>f[2]=="file")?.[3];
   try{
-   if(a=="tick"||a=="ack")await taskAct(a,x);
+   if(["tick","ack","img1","img2"].includes(a))await taskAct(a,x);
    if(a=="edit")await form(k,x);
    if(a=="wa")open("https://wa.me/?text="+encodeURIComponent(`*${x.tajuk}*\n${x.isi}\n\n– Jawatankuasa Halal Dalaman`),"_blank");
    if(a=="file"){const d=(await F.getDoc(ref(fc,x.fail))).data();save(await(await fetch(d.data)).blob(),d.name)}
    if(a=="del"&&k=="users"&&x.id==me.id)return toast("Tak boleh padam akaun sendiri");
-   if(a=="del"&&confirm("Padam rekod ini?")){await F.deleteDoc(ref(k,x.id));if(x.fail)await F.deleteDoc(ref(fc,x.fail));toast("Rekod dipadam");show(k)}
+   if(a=="del"&&confirm("Padam rekod ini?")){await F.deleteDoc(ref(k,x.id));if(x.fail)await F.deleteDoc(ref(fc,x.fail));if(x.siapFoto)await F.deleteDoc(ref("gambar",x.siapFoto));toast("Rekod dipadam");show(k)}
   }catch(err){toast("Gagal: "+err.message)}
  };
 }
@@ -179,7 +193,7 @@ A.onAuthStateChanged(auth,async u=>{
  try{
   const s=await F.getDoc(ref("users",u.uid));me={id:u.uid,...s.data()};
   if(me.aktif!="Aktif")throw Error("Akaun belum didaftarkan atau tidak aktif. UID: "+u.uid);
-  users=await load("users");$("#who").textContent=`${me.nama}, ${ROLES[me.role]}. ${new Date().toLocaleDateString("ms-MY",{dateStyle:"full"})}`;
+  users=await load("users");$("#who").textContent=`${me.nama}, ${ROLES[me.role]}. ${new Date().toLocaleDateString("ms-MY",{dateStyle:"full"})} · v3`;
   $("#app").hidden=false;show("home");
  }catch(e){$("#login").hidden=false;toast(e.message)}
 });

@@ -21,11 +21,15 @@ service cloud.firestore {
       allow read: if c == 'bukti' && (priv() || can('typhoid'));
       allow write: if c == 'bukti' && can('typhoid');
     }
+    match /gambar/{id} {
+      allow read, create: if member();
+      allow update, delete: if has(['he']);
+    }
     match /tasks/{id} {
       allow read: if member();
       allow write: if has(['he']);
       allow update: if member() && resource.data.bahagian == me().role
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['siap','siapOleh','updatedAt','updatedBy']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['siap','siapOleh','siapFoto','updatedAt','updatedBy']);
       allow update: if has(['pengerusi'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['akui','updatedAt','updatedBy']);
     }
