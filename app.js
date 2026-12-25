@@ -9,7 +9,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const toast=m=>{const t=$("#toast");t.textContent=m;t.className="on";setTimeout(()=>t.className="",3000)};
 
 const ROLES={pengerusi:"Pengerusi JKHD (Hotel Manager)",he:"Halal Executive / Setiausaha",hr:"Pengurusan",dapur:"Kitchen",restoran:"F&B",purchasing:"Purchasing"};
-const GROUP_LINK=""; // letak link group WhatsApp di sini
+const GROUP_LINK="https://chat.whatsapp.com/LyRNpvw6OMnJoIu8DrF6Ly";
 const DAYS=["Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu","Ahad"];
 const DEF={pengerusi:[],he:["ingredients","menus","employees","typhoid","announcements"],hr:["employees","typhoid"],dapur:["menus"],restoran:["menus"],purchasing:["ingredients"]};
 const DEPT=["Kitchen","F&B / Restaurant","Housekeeping","Front Office","Maintenance","Administration","Purchasing & Store","Other"];
@@ -193,7 +193,7 @@ A.onAuthStateChanged(auth,async u=>{
  try{
   const s=await F.getDoc(ref("users",u.uid));me={id:u.uid,...s.data()};
   if(me.aktif!="Aktif")throw Error("Akaun belum didaftarkan atau tidak aktif. UID: "+u.uid);
-  users=await load("users");$("#who").textContent=`${me.nama}, ${ROLES[me.role]}. ${new Date().toLocaleDateString("ms-MY",{dateStyle:"full"})} · v3`;
+  users=await load("users");$("#who").textContent=`${me.nama}, ${ROLES[me.role]}. ${new Date().toLocaleDateString("ms-MY",{dateStyle:"full"})} · v5`;
   $("#app").hidden=false;show("home");
  }catch(e){$("#login").hidden=false;toast(e.message)}
 });
