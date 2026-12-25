@@ -1,0 +1,25 @@
+PANDUAN SETUP (projek Firebase: jkhd--monitor)
+
+1. Firebase Console > Authentication > Sign-in method > aktifkan Email/Password.
+2. Authentication > Settings > User actions > matikan "Enable create (sign-up)".
+3. Firestore Database > Create database (production mode).
+4. Firestore > Rules > padam semua, paste isi firestore.rules > Publish.
+5. Authentication > Users > Add user (akaun awak, Halal Executive). Copy UID.
+6. Firestore > Data: buat collection "organizations" > document "HSM_KULIM" >
+   collection "users" > document ID = UID tadi, dengan field (string):
+     nama  : nama awak
+     role  : he
+     aktif : Aktif
+7. GitHub > New repository > Add file > Upload files > upload SEMUA fail > Commit.
+8. Repo > Settings > Pages > Deploy from a branch > main > /(root) > Save.
+9. Authentication > Settings > Authorized domains > tambah USERNAME.github.io
+10. Buka link GitHub Pages. Phone: menu browser > Add to Home screen.
+
+TAMBAH 4 AHLI LAIN
+Add user di Authentication, copy UID, kemudian dalam app: Ahli JKHD > Tambah.
+Kod jawatan: pengerusi, he, hr, dapur, restoran.
+
+NOTA
+- Sijil disimpan dalam Firestore (had 700KB), jadi tak perlu Firebase Storage
+  (Storage perlukan pelan Blaze). Gambar dikecilkan automatik.
+- Backup: guna butang "Muat turun CSV" di setiap modul (fail sijil tidak termasuk).

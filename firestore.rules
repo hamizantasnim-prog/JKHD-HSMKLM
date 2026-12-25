@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents/organizations/HSM_KULIM {
+    function me() { return get(/databases/$(db)/documents/organizations/HSM_KULIM/users/$(request.auth.uid)).data; }
+    function member() { return request.auth != null && me().aktif == 'Aktif'; }
+    function has(r) { return member() && me().role in r; }
+
+    match /users/{id} {
+      allow get: if request.auth != null && (request.auth.uid == id || member());
+      allow list: if member();
+      allow write: if has(['he']);
+    }
+    match /{c}/{id} {
+      allow read: if c in ['ingredients','suppliers','menus','announcements','sijil'] && member();
+      allow write: if c in ['ingredients','suppliers','menus','announcements','sijil','tasks'] && has(['he']);
+    }
+    match /{c}/{id} {
+      allow read: if c in ['employees','typhoid','bukti'] && has(['he','hr','pengerusi']);
+      allow write: if c in ['employees','typhoid','bukti'] && has(['he','hr']);
+    }
+    match /tasks/{id} {
+      allow read: if has(['he','pengerusi']) || (member() && resource.data.kepada == request.auth.uid);
+      allow update: if member() && resource.data.kepada == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','catatan','updatedAt','updatedBy']);
+    }
+  }
+}
