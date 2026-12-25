@@ -63,7 +63,7 @@ function status(k,x){
   const n=days(x.luput); return n<0?["red","Tamat Tempoh"]:n<=90?["amber",`Hampir Tamat (${n} hari)`]:["green",`Sah (${n} hari)`]; }
  if(k=="tasks") return x.siap==week()?["green","Selesai"]:late(x)?["red","Belum Selesai"]:["amber","Perlu dibuat"];
 }
-const label=(f,v)=>f[2]=="check"?(v||[]).map(k=>M[k].t).join(", "):f[2]=="user"?users.find(u=>u.id==v)?.nama||"-":["role","bahagian"].includes(f[0])?ROLES[v]:v;
+const label=(f,v)=>f[2]=="check"?(v||[]).filter(k=>M[k]).map(k=>M[k].t).join(", "):f[2]=="user"?users.find(u=>u.id==v)?.nama||"-":["role","bahagian"].includes(f[0])?ROLES[v]:v;
 async function load(k){
  let q=col(k);
  return (await F.getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
