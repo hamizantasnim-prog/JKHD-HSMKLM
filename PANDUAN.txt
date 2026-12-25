@@ -1,7 +1,7 @@
 PANDUAN SETUP (projek Firebase: jkhd--monitor)
 
 1. Firebase Console > Authentication > Sign-in method > aktifkan Email/Password.
-2. Authentication > Settings > User actions > matikan "Enable create (sign-up)".
+2. Authentication > Settings > User actions > pastikan "Enable create (sign-up)" DIHIDUPKAN (untuk tambah user dalam app).
 3. Firestore Database > Create database (production mode).
 4. Firestore > Rules > padam semua, paste isi firestore.rules > Publish.
 5. Authentication > Users > Add user (akaun awak, Halal Executive). Copy UID.
@@ -15,9 +15,9 @@ PANDUAN SETUP (projek Firebase: jkhd--monitor)
 9. Authentication > Settings > Authorized domains > tambah USERNAME.github.io
 10. Buka link GitHub Pages. Phone: menu browser > Add to Home screen.
 
-TAMBAH 4 AHLI LAIN
-Add user di Authentication, copy UID, kemudian dalam app: Ahli JKHD > Tambah.
-Kod jawatan: pengerusi, he, hr, dapur, restoran.
+TAMBAH AHLI LAIN
+Dalam app: Tetapan > Tambah. Tick apa yang dia boleh ubah.
+Nota: akaun pertama guna email nama@jkhd.local.
 
 NOTA
 - Sijil disimpan dalam Firestore (had 700KB), jadi tak perlu Firebase Storage

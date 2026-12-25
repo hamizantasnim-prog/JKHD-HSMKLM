@@ -20,8 +20,16 @@ const M={
  typhoid:{t:"Typhoid",i:"💉",r:PRIV,w:HR,f:[["nama","Nama pekerja"],["jabatan","Jabatan","select",DEPT],["suntik","Tarikh suntikan","date"],["luput","Tarikh tamat","date"],["klinik","Klinik"],["fail","Bukti (PDF/JPG/PNG)","file","bukti"]],exp:1},
  tasks:{t:"Tugasan",i:"✅",r:ALL,w:HE,f:[["tajuk","Tajuk"],["terang","Penerangan","area"],["kepada","Kepada","user"],["keutamaan","Keutamaan","select",["Biasa","Tinggi","Kritikal"]],["due","Tarikh akhir","date"],["status","Status","select",["Baru","Dalam Proses","Menunggu Pengesahan","Selesai"]],["catatan","Catatan / bukti tindakan","area"]]},
  announcements:{t:"Pengumuman",i:"📢",r:ALL,w:HE,f:[["tajuk","Tajuk"],["isi","Kandungan","area"],["tarikh","Tarikh","date"]]},
- users:{t:"Ahli JKHD",i:"🛡️",r:ALL,w:HE,f:[["uid","UID (dari Firebase Authentication)"],["nama","Nama"],["role","Jawatan","select",ALL],["tel","Telefon"],["aktif","Status","select",["Aktif","Tidak aktif"]]]}
+ users:{t:"Tetapan",i:"⚙️",r:HE,w:HE,f:[["nama","Nama penuh"],["login","Nama untuk login"],["pw","Kata laluan (min 6)","password"],["role","Jawatan","select",ALL],["izin","Boleh tambah / edit / padam","check",["ingredients","suppliers","menus","employees","typhoid","tasks","announcements"]],["tel","Telefon"],["aktif","Status","select",["Aktif","Tidak aktif"]]]}
 };
+const can=k=>me.role=="he"||(k!="users"&&(me.izin||[]).includes(k));
+const see=k=>M[k].r.includes(me.role)||can(k);
+const mail=n=>n.toLowerCase().replace(/\s+/g,"")+"@jkhd.local";
+async function newUser(name,pw){
+ const t=initializeApp(firebaseConfig,"t"+Date.now()), a2=A.initializeAuth(t,{persistence:A.inMemoryPersistence});
+ try{return (await A.createUserWithEmailAndPassword(a2,mail(name),pw)).user.uid}
+ catch(e){if(e.code!="auth/email-already-in-use")throw e;return (await A.signInWithEmailAndPassword(a2,mail(name),pw)).user.uid}
+}
 let me, users=[], cur="home";
 const days=d=>Math.round((new Date(d)-new Date(new Date().toLocaleDateString("en-CA")))/864e5);
 function status(k,x){
@@ -29,14 +37,14 @@ function status(k,x){
   const n=days(x.luput); return n<0?["red","Tamat Tempoh"]:n<=90?["amber",`Hampir Tamat (${n} hari)`]:["green",`Sah (${n} hari)`]; }
  if(k=="tasks") return x.status=="Selesai"?["green","Selesai"]:x.due&&days(x.due)<0?["red","Lewat"]:["amber",x.status||"Baru"];
 }
-const label=(f,v)=>f[2]=="user"?users.find(u=>u.id==v)?.nama||"-":f[0]=="role"?ROLES[v]:v;
+const label=(f,v)=>f[2]=="check"?(v||[]).map(k=>M[k].t).join(", "):f[2]=="user"?users.find(u=>u.id==v)?.nama||"-":f[0]=="role"?ROLES[v]:v;
 async function load(k){
  let q=col(k);
- if(k=="tasks"&&!["he","pengerusi"].includes(me.role)) q=F.query(q,F.where("kepada","==",me.id));
+ if(k=="tasks"&&!can(k)&&me.role!="pengerusi") q=F.query(q,F.where("kepada","==",me.id));
  return (await F.getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
 }
 function nav(){
- $("#nav").innerHTML=[["home","🏠","Utama"],...Object.entries(M).filter(([,m])=>m.r.includes(me.role)).map(([k,m])=>[k,m.i,m.t])]
+ $("#nav").innerHTML=[["home","🏠","Utama"],...Object.entries(M).filter(([k])=>see(k)).map(([k,m])=>[k,m.i,m.t])]
   .map(([k,i,t])=>`<button class="btn nav ${k==cur?"act":""}" data-k="${k}"><span>${i}</span>${t}</button>`).join("");
 }
 async function show(k){
@@ -45,19 +53,19 @@ async function show(k){
  try{ k=="home"?await home(v):await list(v,k); }catch(e){v.innerHTML=`<p class="card">Gagal muat data: ${esc(e.message)}</p>`}
 }
 async function home(v){
- const keys=["ingredients","menus","employees","typhoid","tasks","announcements"].filter(k=>M[k].r.includes(me.role));
+ const keys=["ingredients","menus","employees","typhoid","tasks","announcements"].filter(see);
  const D=Object.fromEntries(await Promise.all(keys.map(async k=>[k,await load(k)])));
  if(cur!="home")return;
  const alerts=["ingredients","typhoid","tasks"].flatMap(k=>(D[k]||[]).map(x=>[k,x,status(k,x)])).filter(a=>a[2][0]!="green");
- v.innerHTML=`<div class="grid">${[["users","Ahli JKHD",users.length],...keys.map(k=>[k,M[k].t,D[k].length])].map(([k,t,n])=>`<button class="btn card stat" data-k="${k}"><b>${n}</b>${t}</button>`).join("")}</div>
+ v.innerHTML=`<div class="grid">${[...(can("users")?[["users","Ahli JKHD",users.length]]:[]),...keys.map(k=>[k,M[k].t,D[k].length])].map(([k,t,n])=>`<button class="btn card stat" data-k="${k}"><b>${n}</b>${t}</button>`).join("")}</div>
  <h3>Perlu perhatian</h3>${alerts.map(([k,x,s])=>`<div class="card row"><span>${M[k].i} ${esc(x.jenama||"")} ${esc(x.nama||x.tajuk)}</span><em class="${s[0]}">${s[1]}</em></div>`).join("")||'<p class="card">Tiada isu buat masa ini.</p>'}
  <h3>Pengumuman terkini</h3>${(D.announcements||[]).sort((a,b)=>(b.tarikh||"").localeCompare(a.tarikh||"")).slice(0,3).map(x=>`<div class="card"><b>${esc(x.tajuk)}</b><p>${esc(x.isi)}</p></div>`).join("")||'<p class="card">Belum ada pengumuman.</p>'}`;
 }
 async function list(v,k){
- const m=M[k], data=await load(k), w=m.w.includes(me.role);
+ const m=M[k], data=await load(k), w=can(k);
  if(cur!=k)return;
  v.innerHTML=`<div class="bar"><input id="q" placeholder="Cari nama, jenama, status...">${w?'<button class="btn" id="add">+ Tambah</button>':""}<button class="btn ghost" id="csv">Muat turun CSV</button></div><div class="grid wide" id="rows"></div>`;
- const fs=m.f.filter(f=>f[2]!="file"&&f[0]!="uid");
+ const fs=m.f.filter(f=>!["file","password"].includes(f[2]));
  const draw=()=>{
   const q=$("#q").value.toLowerCase();
   $("#rows").innerHTML=data.map(x=>{
@@ -80,6 +88,7 @@ async function list(v,k){
    if(a=="edit")form(k,x);
    if(a=="wa")open("https://wa.me/?text="+encodeURIComponent(`*${x.tajuk}*\n${x.isi}\n\n– JKHD HSM Kulim`),"_blank");
    if(a=="file"){const d=(await F.getDoc(ref(fc,x.fail))).data();save(await(await fetch(d.data)).blob(),d.name)}
+   if(a=="del"&&k=="users"&&x.id==me.id)return toast("Tak boleh padam akaun sendiri");
    if(a=="del"&&confirm("Padam rekod ini?")){await F.deleteDoc(ref(k,x.id));if(x.fail)await F.deleteDoc(ref(fc,x.fail));toast("Rekod dipadam");show(k)}
   }catch(err){toast("Gagal: "+err.message)}
  };
@@ -94,15 +103,16 @@ async function pack(file){
  return {data,name:blob==file?file.name:file.name.replace(/\.\w+$/,".jpg")};
 }
 function form(k,x){
- const m=M[k], own=!m.w.includes(me.role), d=$("#dlg");
- const fs=m.f.filter(f=>(!own||["status","catatan"].includes(f[0]))&&!(f[0]=="uid"&&x));
+ const m=M[k], own=!can(k), d=$("#dlg");
+ const fs=m.f.filter(f=>(!own||["status","catatan"].includes(f[0]))&&!(x&&["login","pw"].includes(f[0])));
  d.innerHTML=`<form><h3>${x?"Edit":"Tambah"} ${m.t}</h3>${fs.map(([n,l,t,o],i)=>{
   const val=esc(x?.[n]);
   const opts=t=="user"?users.map(u=>[u.id,u.nama]):t=="select"?o.map(z=>[z,n=="role"?ROLES[z]:z]):0;
+  if(t=="check")return `<fieldset><legend>${l}</legend>${o.map(z=>`<label><input type="checkbox" name="${n}" value="${z}" ${x?.[n]?.includes(z)?"checked":""}> ${M[z].t}</label>`).join("")}</fieldset>`;
   return `<label>${l}${opts?`<select name="${n}">${opts.map(([a,b])=>`<option value="${esc(a)}" ${a==x?.[n]?"selected":""}>${esc(b)}</option>`).join("")}</select>`
    :t=="area"?`<textarea name="${n}">${val}</textarea>`
    :t=="file"?`<input name="${n}" type="file" accept=".pdf,.jpg,.jpeg,.png">`
-   :`<input name="${n}" type="${t||"text"}" value="${val}" ${i==0?"required":""}>`}</label>`}).join("")}
+   :`<input name="${n}" type="${t||"text"}" value="${val}" ${i==0||["login","pw"].includes(n)?"required":""}>`}</label>`}).join("")}
   <div class="bar"><button class="btn">Simpan</button><button type="button" class="btn ghost" id="no">Batal</button></div></form>`;
  d.showModal();$("#no").onclick=()=>d.close();
  d.firstElementChild.onsubmit=async e=>{
@@ -110,7 +120,12 @@ function form(k,x){
   try{
    const o=Object.fromEntries(new FormData(e.target)), f=o.fail; delete o.fail;
    if(f?.size){const fc=m.f.find(z=>z[2]=="file")[3],r=F.doc(col(fc));await F.setDoc(r,await pack(f));o.fail=r.id;if(x?.fail)await F.deleteDoc(ref(fc,x.fail))}
-   const id=x?.id||o.uid?.trim();delete o.uid;
+   let id=x?.id;
+   if(k=="users"){
+    o.izin=new FormData(e.target).getAll("izin");
+    if(!x){id=await newUser(o.login,o.pw);delete o.pw;if(id==me.id)throw Error("Itu akaun awak sendiri")}
+    if(id==me.id){o.role="he";o.aktif="Aktif"}
+   }
    Object.assign(o,{updatedAt:F.serverTimestamp(),updatedBy:me.id});
    if(x)await F.updateDoc(ref(k,id),o);else await F.setDoc(id?ref(k,id):F.doc(col(k)),{...o,createdAt:F.serverTimestamp(),createdBy:me.id});
    if(k=="users")users=await load("users");
@@ -123,8 +138,8 @@ document.addEventListener("pointerdown",e=>{const b=e.target.closest(".btn");if(
 const theme=t=>{document.documentElement.dataset.theme=t;localStorage.theme=t};
 theme(localStorage.theme||"dark");
 $("#theme").onclick=()=>theme(localStorage.theme=="dark"?"light":"dark");
-$("#login").onsubmit=e=>{e.preventDefault();A.signInWithEmailAndPassword(auth,$("#em").value,$("#pw").value).catch(()=>toast("Email atau kata laluan salah"))};
-$("#forgot").onclick=()=>$("#em").value?A.sendPasswordResetEmail(auth,$("#em").value).then(()=>toast("Semak email anda"),x=>toast(x.message)):toast("Isi email dahulu");
+$("#login").onsubmit=e=>{e.preventDefault();A.signInWithEmailAndPassword(auth,$("#em").value.toLowerCase().replace(/\s+/g,"")+"@jkhd.local",$("#pw").value).catch(()=>toast("Nama atau kata laluan salah"))};
+$("#forgot").onclick=()=>toast("Hubungi Halal Executive untuk reset kata laluan");
 $("#out").onclick=()=>A.signOut(auth).then(()=>location.reload());
 A.onAuthStateChanged(auth,async u=>{
  $("#login").hidden=!!u;$("#app").hidden=true;if(!u)return;

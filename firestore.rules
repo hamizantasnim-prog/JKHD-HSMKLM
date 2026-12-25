@@ -10,16 +10,20 @@ service cloud.firestore {
       allow list: if member();
       allow write: if has(['he']);
     }
+    function can(m) { return has(['he']) || (member() && m in me().get('izin', [])); }
+    function priv() { return has(['he','hr','pengerusi']); }
     match /{c}/{id} {
       allow read: if c in ['ingredients','suppliers','menus','announcements','sijil'] && member();
-      allow write: if c in ['ingredients','suppliers','menus','announcements','sijil','tasks'] && has(['he']);
-    }
-    match /{c}/{id} {
-      allow read: if c in ['employees','typhoid','bukti'] && has(['he','hr','pengerusi']);
-      allow write: if c in ['employees','typhoid','bukti'] && has(['he','hr']);
+      allow write: if c in ['ingredients','suppliers','menus','announcements'] && can(c);
+      allow write: if c == 'sijil' && can('ingredients');
+      allow read: if c in ['employees','typhoid'] && (priv() || can(c));
+      allow write: if c in ['employees','typhoid'] && can(c);
+      allow read: if c == 'bukti' && (priv() || can('typhoid'));
+      allow write: if c == 'bukti' && can('typhoid');
     }
     match /tasks/{id} {
-      allow read: if has(['he','pengerusi']) || (member() && resource.data.kepada == request.auth.uid);
+      allow read: if has(['he','pengerusi']) || can('tasks') || (member() && resource.data.kepada == request.auth.uid);
+      allow write: if can('tasks');
       allow update: if member() && resource.data.kepada == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','catatan','updatedAt','updatedBy']);
     }
