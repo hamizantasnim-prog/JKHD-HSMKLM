@@ -82,14 +82,38 @@ async function load(k){
  return (await F.getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
 }
 function nav(){
- $("#nav").innerHTML=[["home","🏠","Utama"],...Object.entries(M).filter(([k])=>see(k)).map(([k,m])=>[k,m.i,m.t])]
-  .map(([k,i,t])=>`<button class="btn nav ${["home","ingredients","tasks","announcements"].includes(k)?"":"more"} ${k==cur?"act":""}" data-k="${k}"><span>${i}</span>${t}</button>`).join("")+'<button class="btn nav lagi" id="lagi"><span>☰</span>Lagi</button>';
+ $("#nav").innerHTML=[["home","🏠","Utama"],["company","🏢","Syarikat"],...Object.entries(M).filter(([k])=>see(k)).map(([k,m])=>[k,m.i,m.t])]
+  .map(([k,i,t])=>`<button class="btn nav ${["home","company","tasks","announcements"].includes(k)?"":"more"} ${k==cur?"act":""}" data-k="${k}"><span>${i}</span>${t}</button>`).join("")+'<button class="btn nav lagi" id="lagi"><span>☰</span>Lagi</button>';
  $("#nav").classList.remove("open");$("#lagi").onclick=()=>$("#nav").classList.toggle("open");
 }
 async function show(k){
- cur=k;nav();const v=$("#view");v.innerHTML='<div class="load"></div>';
- $("#title").textContent=k=="home"?"Dashboard":M[k].t;
- try{ k=="home"?await home(v):await list(v,k); }catch(e){v.innerHTML=`<p class="card">Gagal muat data: ${esc(e.message)}</p>`}
+ cur=k;clearTimeout(slideTimer);nav();const v=$("#view");v.innerHTML='<div class="load"></div>';
+ $("#title").textContent=k=="home"?"Dashboard":k=="company"?"Syarikat":M[k].t;
+ try{ k=="home"?await home(v):k=="company"?company(v):await list(v,k); }catch(e){v.innerHTML=`<p class="card">Gagal muat data: ${esc(e.message)}</p>`}
+}
+// saat setiap slide, ikut panjang bacaan
+const SECS=[5,12,15,14,14,9,9,22,14,22,24,21,32];
+let slideTimer;
+function company(v){
+ v.innerHTML=`<div class="slides">${SECS.map((s,i)=>`<figure><img src="slide${i+1}.jpg" alt="Profil syarikat, slide ${i+1}" ${i>1?'loading="lazy"':""}></figure>`).join("")}</div>
+ <div class="prog"><i></i></div><div class="bar ctl"><button class="btn ghost" id="prev" aria-label="Sebelum">◀</button><button class="btn" id="play"></button><button class="btn ghost" id="next" aria-label="Seterusnya">▶</button><span id="num"></span></div><p><small>Leret untuk tukar slide. Tekan slide untuk besarkan.</small></p>`;
+ const box=v.querySelector(".slides"), figs=[...box.children], bar=v.querySelector(".prog i"), d=$("#dlg");
+ let n=0, auto=true, wait;
+ const go=i=>box.scrollTo({left:figs[(i+figs.length)%figs.length].offsetLeft,behavior:"smooth"});
+ const mark=()=>{
+  clearTimeout(slideTimer);
+  figs.forEach((f,i)=>f.classList.toggle("on",i==n));
+  $("#num").textContent=`${n+1} / ${figs.length}`;$("#play").textContent=auto?"⏸ Berhenti":"▶ Main";
+  bar.style.animation="none";bar.offsetWidth;
+  if(!auto)return;
+  bar.style.animation=`grow ${SECS[n]}s linear forwards`;
+  slideTimer=setTimeout(()=>box.isConnected&&(d.open?mark():go(n+1)),SECS[n]*1000);
+ };
+ box.onscroll=()=>{clearTimeout(wait);wait=setTimeout(()=>{if(!box.isConnected)return;const i=Math.round(box.scrollLeft/box.clientWidth);if(i!=n){n=i;mark()}},120)};
+ $("#prev").onclick=()=>go(n-1);$("#next").onclick=()=>go(n+1);
+ $("#play").onclick=()=>{auto=!auto;mark()};
+ box.onclick=e=>{if(e.target.tagName!="IMG")return;d.innerHTML=`<div class="zoom"><img src="${e.target.src}" alt="Slide dibesarkan"></div><div class="bar"><button class="btn" id="no">Tutup</button></div>`;d.showModal();$("#no").onclick=()=>d.close()};
+ mark();
 }
 async function home(v){
  const keys=["ingredients","menus","employees","typhoid","tasks","announcements"].filter(see);
@@ -193,7 +217,7 @@ A.onAuthStateChanged(auth,async u=>{
  try{
   const s=await F.getDoc(ref("users",u.uid));me={id:u.uid,...s.data()};
   if(me.aktif!="Aktif")throw Error("Akaun belum didaftarkan atau tidak aktif. UID: "+u.uid);
-  users=await load("users");$("#who").textContent=`${me.nama}, ${ROLES[me.role]}. ${new Date().toLocaleDateString("ms-MY",{dateStyle:"full"})} · v5`;
+  users=await load("users");$("#who").textContent=`${me.nama}, ${ROLES[me.role]}. ${new Date().toLocaleDateString("ms-MY",{dateStyle:"full"})} · v6`;
   $("#app").hidden=false;show("home");
  }catch(e){$("#login").hidden=false;toast(e.message)}
 });
